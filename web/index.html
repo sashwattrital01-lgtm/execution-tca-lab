@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Algorithmic Execution &amp; Slippage TCA Simulator</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1019; color: #e5e7eb; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid #1f2937; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+  .badge { font-size: 0.75rem; padding: 2px 8px; border: 1px solid #374151; border-radius: 999px; color: #9ca3af; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #9ca3af; margin: 0 0 8px 0; }
+  .big { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; color: #fbbf24; }
+  .delta { font-size: 0.875rem; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .delta.up { color: #22c55e; } .delta.down { color: #ef4444; }
+  .section { margin-bottom: 24px; }
+  .section-title { font-size: 1rem; font-weight: 600; margin-bottom: 12px; color: #f3f4f6; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1f2937; }
+  th { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #9ca3af; font-size: 0.75rem; text-transform: uppercase; }
+  td.num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+  .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  label { font-size: 0.8rem; color: #9ca3af; display: flex; flex-direction: column; gap: 4px; }
+  input[type=range] { width: 160px; accent-color: #fbbf24; }
+  input[type=number] { width: 110px; background: #0b1019; border: 1px solid #374151; color: #e5e7eb; border-radius: 6px; padding: 4px 8px; }
+  input[type=text] { width: 140px; background: #0b1019; border: 1px solid #374151; color: #e5e7eb; border-radius: 6px; padding: 4px 8px; }
+  button { background: #1f2937; border: 1px solid #374151; color: #e5e7eb; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+  button:hover { background: #374151; }
+  button.primary { background: #f59e0b; color: #000; border-color: #f59e0b; }
+  button.primary:hover { background: #d97706; }
+  .row-badge { font-size: 0.75rem; padding: 1px 6px; border-radius: 6px; }
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #1f2937; font-size: 0.75rem; color: #6b7280; }
+  .hidden { display: none !important; }
+  #skeleton { display: block; }
+  #error { display: none; color: #ef4444; background: #7f1d1d; padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Algorithmic Execution &amp; Slippage TCA Simulator</h1>
+      <div class="badge">Exact Decimal &middot; Basis points &middot; v0.1.0</div>
+    </div>
+    <div class="badge">Non-advisory &mdash; demo data</div>
+  </header>
+
+  <div id="skeleton">
+    <div class="grid">
+      <div class="card"><h2>Shortfall (bps)</h2><div class="big" id="kpi-shortfall">-</div></div>
+      <div class="card"><h2>Timing (bps)</h2><div class="big" id="kpi-timing">-</div></div>
+      <div class="card"><h2>Spread (bps)</h2><div class="big" id="kpi-spread">-</div></div>
+      <div class="card"><h2>Impact (bps)</h2><div class="big" id="kpi-impact">-</div></div>
+    </div>
+  </div>
+
+  <div id="error" class="hidden"></div>
+
+  <div class="section controls">
+    <label>Arrival price (cents)
+      <input type="number" id="arrival" value="10000" min="1" step="1" />
+    </label>
+    <label>Total shares
+      <input type="number" id="shares" value="10000" min="1" step="100" />
+    </label>
+    <label>Slices
+      <input type="number" id="slices" value="10" min="1" max="100" step="1" />
+    </label>
+    <label>Volatility (bps)
+      <input type="range" id="vol" min="10" max="200" step="1" value="50" />
+      <span id="vol-val">50</span>
+    </label>
+    <label>Spread (bps)
+      <input type="range" id="spread" min="1" max="50" step="1" value="5" />
+      <span id="spread-val">5</span>
+    </label>
+    <label>Temp impact (bps)
+      <input type="range" id="impact" min="1" max="50" step="1" value="2" />
+      <span id="impact-val">2</span>
+    </label>
+    <button class="primary" id="btn-schedule">TWAP Schedule</button>
+    <button id="btn-vwap">VWAP Schedule</button>
+    <button id="btn-shortfall">Calc Shortfall</button>
+    <button id="btn-monte-carlo">Monte Carlo</button>
+    <button id="btn-csv">Export CSV</button>
+    <button id="btn-pdf">Export PDF</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Implementation Shortfall Attribution</div>
+    <div class="grid" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card">
+        <h2>Total</h2>
+        <div class="big" id="shortfall-total">-</div>
+        <div class="delta" id="shortfall-total-delta"></div>
+      </div>
+      <div class="card">
+        <h2>Timing</h2>
+        <div class="big" id="shortfall-timing">-</div>
+      </div>
+      <div class="card">
+        <h2>Spread</h2>
+        <div class="big" id="shortfall-spread">-</div>
+      </div>
+      <div class="card">
+        <h2>Impact</h2>
+        <div class="big" id="shortfall-impact">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Execution Schedule (first 10 slices)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Slice</th>
+          <th class="num">Shares</th>
+          <th class="num">Price (cents)</th>
+        </tr>
+      </thead>
+      <tbody id="schedule-table"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Model outputs and execution cost metrics are analytical demonstrations only&mdash;not investment or trading advice.
+    All TCA math uses exact Decimal / basis-point arithmetic end-to-end.
+  </footer>
+</div>
+
+<script>
+const API = window.location.origin;
+
+const $ = (id) => document.getElementById(id);
+const bps = (v) => v.toFixed(2);
+const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(cents / 100);
+
+function show(selector, val){ document.querySelector(selector).textContent = val; }
+
+async function loadCatalog(){
+  const r = await fetch(`${API}/v1/catalog`);
+  const c = await r.json();
+  console.log("catalog", c);
+}
+
+async function getSchedule(method, totalShares, slices, arrival){
+  const r = await fetch(`${API}/v1/schedule`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ total_shares: totalShares, n_slices: slices, arrival_price_cents: arrival, method: method, volume_curve: [] }),
+  });
+  if (!r.ok) throw new Error("Schedule failed");
+  return await r.json();
+}
+
+async function calcShortfall(arrival, prices, slices, fee){
+  const r = await fetch(`${API}/v1/shortfall`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arrival_price_cents: arrival, execution_prices: prices, shares_per_slice: slices, fee_cents: fee }),
+  });
+  if (!r.ok) throw new Error("Shortfall failed");
+  return await r.json();
+}
+
+async function monteCarlo(arrival, shares, slices, vol, spread, impact, sims){
+  const r = await fetch(`${API}/v1/monte-carlo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arrival_price_cents: arrival, shares: shares, n_slices: slices, volatility_bps: String(vol), spread_bps: String(spread), temp_impact_bps: String(impact), n_simulations: sims }),
+  });
+  if (!r.ok) throw new Error("Monte Carlo failed");
+  return await r.json();
+}
+
+async function init(){
+  try {
+    $("skeleton").style.display = "none";
+    await loadCatalog();
+    // Demo
+    const arrival = 10000;
+    const shares = 10000;
+    const slices = 10;
+    const sched = await getSchedule("twap", shares, slices, arrival);
+    renderSchedule(sched.schedule);
+
+    const execPrices = sched.schedule.map(s => s.price_cents);
+    const shareSlices = sched.schedule.map(s => s.shares);
+    const sf = await calcShortfall(arrival, execPrices, shareSlices, 500);
+    show("#kpi-shortfall", bps(sf.total_shortfall_bps));
+    show("#shortfall-total", bps(sf.total_shortfall_bps));
+    show("#shortfall-timing", bps(sf.timing_bps));
+    show("#shortfall-spread", bps(sf.spread_bps));
+    show("#shortfall-impact", bps(sf.impact_bps));
+    show("#kpi-timing", bps(sf.timing_bps));
+    show("#kpi-spread", bps(sf.spread_bps));
+    show("#kpi-impact", bps(sf.impact_bps));
+
+    const mc = await monteCarlo(arrival, shares, slices, 50, 5, 2, 100);
+    show("#shortfall-total-delta", `P5: ${bps(mc.p5_shortfall_bps)} / P95: ${bps(mc.p95_shortfall_bps)}`);
+  } catch (e) {
+    const err = $("error");
+    err.style.display = "block";
+    err.textContent = "API not running. Start uvicorn and call POST /v1/schedule.";
+    console.error(e);
+  }
+}
+
+function renderSchedule(slices){
+  const tbody = $("schedule-table");
+  tbody.innerHTML = "";
+  slices.slice(0, 10).forEach(s => {
+    tbody.innerHTML += `<tr>
+      <td>${s.slice}</td>
+      <td class="num">${s.shares.toLocaleString()}</td>
+      <td class="num">${s.price_cents.toLocaleString()}</td>
+    </tr>`;
+  });
+}
+
+$("btn-schedule").onclick = async () => {
+  const btn = $("btn-schedule");
+  btn.disabled = true; btn.textContent = "Computing...";
+  try {
+    const arrival = parseInt($("arrival").value) || 10000;
+    const shares = parseInt($("shares").value) || 10000;
+    const slices = parseInt($("slices").value) || 10;
+    const sched = await getSchedule("twap", shares, slices, arrival);
+    renderSchedule(sched.schedule);
+    const execPrices = sched.schedule.map(s => s.price_cents);
+    const shareSlices = sched.schedule.map(s => s.shares);
+    const sf = await calcShortfall(arrival, execPrices, shareSlices, 500);
+    show("#kpi-shortfall", bps(sf.total_shortfall_bps));
+    show("#shortfall-total", bps(sf.total_shortfall_bps));
+    show("#shortfall-timing", bps(sf.timing_bps));
+    show("#shortfall-spread", bps(sf.spread_bps));
+    show("#shortfall-impact", bps(sf.impact_bps));
+    show("#kpi-timing", bps(sf.timing_bps));
+    show("#kpi-spread", bps(sf.spread_bps));
+    show("#kpi-impact", bps(sf.impact_bps));
+  } catch(e) { btn.textContent = "TWAP Schedule"; alert(e.message); }
+  btn.disabled = false;
+  btn.textContent = "TWAP Schedule";
+};
+
+$("btn-vwap").onclick = async () => {
+  const btn = $("btn-vwap");
+  btn.disabled = true; btn.textContent = "Computing...";
+  try {
+    const arrival = parseInt($("arrival").value) || 10000;
+    const shares = parseInt($("shares").value) || 10000;
+    const slices = parseInt($("slices").value) || 10;
+    const sched = await getSchedule("vwap", shares, slices, arrival);
+    renderSchedule(sched.schedule);
+    btn.textContent = "VWAP Done";
+  } catch(e) { btn.textContent = "VWAP Schedule"; alert(e.message); }
+  btn.disabled = false;
+  btn.textContent = "VWAP Schedule";
+};
+
+$("btn-shortfall").onclick = async () => {
+  const btn = $("btn-shortfall");
+  btn.disabled = true; btn.textContent = "Calculating...";
+  try {
+    const arrival = parseInt($("arrival").value) || 10000;
+    const shares = parseInt($("shares").value) || 10000;
+    const slices = parseInt($("slices").value) || 10;
+    const sched = await getSchedule("twap", shares, slices, arrival);
+    const execPrices = sched.schedule.map(s => s.price_cents);
+    const shareSlices = sched.schedule.map(s => s.shares);
+    const sf = await calcShortfall(arrival, execPrices, shareSlices, 500);
+    show("#kpi-shortfall", bps(sf.total_shortfall_bps));
+    show("#shortfall-total", bps(sf.total_shortfall_bps));
+    show("#shortfall-timing", bps(sf.timing_bps));
+    show("#shortfall-spread", bps(sf.spread_bps));
+    show("#shortfall-impact", bps(sf.impact_bps));
+    show("#kpi-timing", bps(sf.timing_bps));
+    show("#kpi-spread", bps(sf.spread_bps));
+    show("#kpi-impact", bps(sf.impact_bps));
+  } catch(e) { btn.textContent = "Calc Shortfall"; alert(e.message); }
+  btn.disabled = false;
+  btn.textContent = "Calc Shortfall";
+};
+
+$("btn-monte-carlo").onclick = async () => {
+  const btn = $("btn-monte-carlo");
+  btn.disabled = true; btn.textContent = "Simulating...";
+  try {
+    const arrival = parseInt($("arrival").value) || 10000;
+    const shares = parseInt($("shares").value) || 10000;
+    const slices = parseInt($("slices").value) || 10;
+    const vol = parseInt($("vol").value) || 50;
+    const spread = parseInt($("spread").value) || 5;
+    const impact = parseInt($("impact").value) || 2;
+    const mc = await monteCarlo(arrival, shares, slices, vol, spread, impact, 200);
+    show("#shortfall-total-delta", `Avg: ${bps(mc.avg_shortfall_bps)} / P5: ${bps(mc.p5_shortfall_bps)} / P95: ${bps(mc.p95_shortfall_bps)}`);
+    btn.textContent = "Monte Carlo Done";
+  } catch(e) { btn.textContent = "Monte Carlo"; alert(e.message); }
+  btn.disabled = false;
+  btn.textContent = "Monte Carlo";
+};
+
+$("btn-csv").onclick = () => { window.location.href = `${API}/v1/report.csv`; };
+$("btn-pdf").onclick = () => { window.location.href = `${API}/v1/report.pdf`; };
+$("vol").oninput = (e) => { $("vol-val").textContent = e.target.value; };
+$("spread").oninput = (e) => { $("spread-val").textContent = e.target.value; };
+$("impact").oninput = (e) => { $("impact-val").textContent = e.target.value; };
+
+init();
+</script>
+</body>
+</html>
