@@ -21,6 +21,20 @@ flowchart LR
     API --> UI[Interactive dashboard: schedule builder, shortfall waterfall, Monte Carlo fan, CSV/PDF export]
 ```
 
+## UI / Dashboard Preview
+
+![Algorithmic Execution & Slippage TCA Simulator Dashboard](docs/assets/dashboard-preview.svg)
+
+The interactive dashboard (`web/index.html`) connects to the FastAPI service at `http://localhost:8000` and provides:
+
+- **KPI cards** with tabular-nums monospace formatting for shortfall, timing, spread, impact (bps)
+- **Arrival price, shares, slices, volatility, spread & temp impact controls**
+- **TWAP / VWAP execution schedule table** with slice-level share allocations
+- **Implementation shortfall attribution** (timing / spread / impact waterfall)
+- **Monte Carlo simulation** with P5/P95 shortfall bounds
+- **CSV and PDF export** tied to the active run ID
+- **Dark/light mode support** with high-contrast institutional styling
+
 ## Financial Math Policy
 Shortfall, impact, and fee calculations use exact `Decimal` and integer basis points end-to-end. Intraday price/volume data uses float64 but all TCA cost metrics are reported as Decimal-rounded bps.
 
